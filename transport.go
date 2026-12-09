@@ -128,11 +128,15 @@ func (c *Client) backoff(attempt int, retryAfter time.Duration) time.Duration {
 	return d/2 + time.Duration(c.rand()*float64(d/2))
 }
 
+// maxRetryAfterSeconds keeps the seconds-to-Duration conversion well inside int64.
+const maxRetryAfterSeconds = 1 << 30
+
 // parseRetryAfter reads delta-seconds or an HTTP date; 0 when absent or past.
 func parseRetryAfter(v string) time.Duration {
 	v = strings.TrimSpace(v)
 	if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
-		return time.Duration(secs) * time.Second
+		// Clamp before multiplying: a huge value would overflow time.Duration and go negative.
+		return time.Duration(min(secs, maxRetryAfterSeconds)) * time.Second
 	}
 	if t, err := http.ParseTime(v); err == nil {
 		return max(time.Until(t), 0)

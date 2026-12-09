@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -96,4 +97,31 @@ func TestSentinels(t *testing.T) {
 	if !strings.Contains(ErrRateLimit.Error(), "rate") {
 		t.Fatal("sentinel text")
 	}
+}
+
+// FuzzNewAPIError feeds arbitrary response bodies through the error parser. It must never
+// panic, must keep the HTTP status, and must always produce a non-empty message.
+func FuzzNewAPIError(f *testing.F) {
+	f.Add(400, `{"error":{"message":"bad","type":"OAuthException","code":100,"error_subcode":33,"error_data":{"details":"d","hello_code":"X"},"fbtrace_id":"t"}}`)
+	f.Add(401, `{"message":"nope","code":"UNAUTHORIZED"}`)
+	f.Add(500, `not json at all`)
+	f.Add(502, ``)
+	f.Add(429, `{"error":{"code":"a string","error_data":[1,2,3]}}`)
+	f.Fuzz(func(t *testing.T, status int, body string) {
+		if status < 100 || status > 599 {
+			t.Skip()
+		}
+		resp := &http.Response{
+			StatusCode: status,
+			Header:     http.Header{},
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}
+		e := newAPIError(resp)
+		if e.Status != status {
+			t.Fatalf("status = %d, want %d", e.Status, status)
+		}
+		if e.Message == "" && e.Error() == "" {
+			t.Fatalf("empty message for body %q", body)
+		}
+	})
 }

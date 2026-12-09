@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- A very large `Retry-After` value no longer overflows to a negative wait; it is clamped. Found by the new fuzz tests.
+
 ## [1.0.0] - 2026-11-22
 
 First stable release. The public API follows semantic versioning from here on: breaking changes only in a new major version.

@@ -198,3 +198,15 @@ func TestSendInternalErrors(t *testing.T) {
 		t.Fatal("truncated body must fail")
 	}
 }
+
+// FuzzParseRetryAfter checks the Retry-After parser never panics and never returns a negative wait.
+func FuzzParseRetryAfter(f *testing.F) {
+	for _, s := range []string{"", "0", "5", "-3", "120", "Wed, 21 Oct 2099 07:28:00 GMT", "garbage", "9999999999999999999"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, v string) {
+		if d := parseRetryAfter(v); d < 0 {
+			t.Fatalf("parseRetryAfter(%q) = %v, want >= 0", v, d)
+		}
+	})
+}
